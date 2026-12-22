@@ -431,43 +431,58 @@ const price = prices[size] || 0;
 
             </div>
 
-            {category !== "Snacks" && (
-              <>
-                <label>Add-ons</label>
+{category !== "Snacks" && (
+  <>
+    <div className="addon-heading">
+      <label>Add-ons</label>
+      <span className="optional-label">Optional</span>
+    </div>
 
-                <div className="addons">
+    <div className="addons">
+      {addons.map(addon => {
+        const selected = selectedAddons.some(
+          item => item.name === addon.name
+        );
 
-                  {addons.map(addon => (
-                    <button
-                      key={addon.name}
-                      className={
-                        selectedAddons.some(
-                          item => item.name === addon.name
-                        ) ? "active" : ""
-                      }
-                      onClick={() => toggleAddon(addon)}
-                    >
-                      {addon.name}
-                      <span>+₱{addon.price}</span>
-                    </button>
-                  ))}
+        return (
+          <button
+            type="button"
+            key={addon.name}
+            className={selected ? "active" : ""}
+            aria-pressed={selected}
+            onClick={() => toggleAddon(addon)}
+          >
+            {addon.name}
+            <span>+₱{addon.price}</span>
+          </button>
+        );
+      })}
+    </div>
 
-                </div>
-              </>
-            )}
+    {selectedAddons.length > 0 && (
+      <button
+        type="button"
+        className="clear-addons"
+        onClick={() => setSelectedAddons([])}
+      >
+        Remove all add-ons
+      </button>
+    )}
+  </>
+)}
 
             <div className="amount">
               <span>Item amount</span>
               <strong>₱{size ? amount : 0}</strong>
             </div>
 
-            <button
-              className="primary-button"
-              disabled={!product || !size || busy}
-              onClick={addToOrder}
-            >
-              + Add to order
-            </button>
+<button
+  className="primary-button"
+  disabled={!product || !size || saving}
+  onClick={addToOrder}
+>
+  + Add to order
+</button>
 
           </div>
 

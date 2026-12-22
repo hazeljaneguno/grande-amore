@@ -1292,3 +1292,32 @@ button {
         padding: 6px 8px;
     }
 }
+.addon-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.addon-heading label {
+    margin: 0;
+}
+
+.optional-label {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.clear-addons {
+    background: transparent;
+    color: var(--primary);
+    border: none;
+    padding: 8px 0;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.clear-addons:hover {
+    text-decoration: underline;
+}
