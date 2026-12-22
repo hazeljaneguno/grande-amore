@@ -1,0 +1,39 @@
+
+.size-options {
+    display: flex;
+    gap: 10px;
+    margin: 12px 0;
+}
+
+.size-button {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+
+    padding: 15px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+
+    background: #ffffff;
+    color: #333333;
+
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.size-button strong {
+    font-size: 18px;
+}
+
+.size-button:hover {
+    border-color: #922b3e;
+    background: #fff1f3;
+}
+
+.size-button.active {
+    background: #922b3e;
+    border-color: #922b3e;
+    color: white;
+}
