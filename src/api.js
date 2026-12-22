@@ -4,7 +4,7 @@
 ======================================== */
 export const API_URL = (
     import.meta.env.VITE_API_URL ||
-    "http://127.0.0.1:5001"
+    `http://${window.location.hostname}:5001`
 ).trim().replace(/\/+$/, "");
 
 console.log("[Grande Amore] API URL:", API_URL);
