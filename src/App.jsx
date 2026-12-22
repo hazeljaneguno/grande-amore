@@ -116,7 +116,6 @@ const [connected, setConnected] = useState(false);
     loadOrders();
     return () => { requestVersion.current++; };
   }, [loadOrders]);
-
 /* ========================================
    MENU SELECTION
 ======================================== */
@@ -139,39 +138,72 @@ const prices = selectedProduct?.prices || {};
 
 const price = prices[size] || 0;
 
-  const addonTotal = selectedAddons.reduce(
-    (sum, item) => sum + item.price,
-    0
-  );
 
-  const amount = (price + addonTotal) * quantity;
+/* ========================================
+   ADD-ON TOTAL PER PRODUCT
+======================================== */
 
-  const total = cart.reduce(
-    (sum, item) => sum + item.amount,
-    0
-  );
+const addonTotal = category === "Snacks"
+  ? 0
+  : selectedAddons.reduce(
+      (sum, addon) =>
+        sum + addon.price * (addon.quantity ?? 1),
+      0
+    );
 
-  const todayOrders = orders.filter(
-    order =>
-      new Date(order.createdAt).toDateString() ===
-      new Date().toDateString()
-  );
 
-  const todayTotal = todayOrders.reduce(
-    (sum, order) => sum + order.total,
-    0
-  );
+/* ========================================
+   PRICE PER ITEM WITH ADD-ONS
+======================================== */
 
-  const todayItems = todayOrders.reduce(
-    (sum, order) =>
-      sum + order.items.reduce(
-        (count, item) => count + item.quantity,
-        0
-      ),
-    0
-  );
+const unitTotal = price + addonTotal;
+
+
+/* ========================================
+   ITEM AMOUNT
+======================================== */
+
+const amount = Object.hasOwn(prices, size)
+  ? unitTotal * quantity
+  : 0;
+
+
+/* ========================================
+   TOTAL ORDER AMOUNT
+======================================== */
+
+const total = cart.reduce(
+  (sum, item) => sum + item.amount,
+  0
+);
+
+
+/* ========================================
+   TOTAL ORDER QUANTITY
+======================================== */
+
+const totalItems = cart.reduce(
+  (sum, item) => sum + item.quantity,
+  0
+);
+
+  const dayKey = value => new Date(value).toLocaleDateString("en-PH", { timeZone: "Asia/Manila" });
+  const todayOrders = orders.filter(order => dayKey(order.createdAt) === dayKey(new Date()));
+  const todayItems = todayOrders.reduce((sum, order) => sum + order.items.reduce((n, item) => n + item.quantity, 0), 0);
+  const todayTotal = todayOrders.reduce((sum, order) => sum + order.total, 0);
+
+  function changeItemQuantity(id, change) {
+    if (busyRef.current) return;
+    setCart(previous => previous.map(item => {
+      if (item.id !== id) return item;
+      const quantity = Math.max(1, Math.min(1000, item.quantity + change));
+      const extra = (item.addons ?? []).reduce((sum, addon) => sum + addon.price * (addon.quantity ?? 1), 0);
+      return { ...item, quantity, amount: (item.price + extra) * quantity };
+    }));
+  }
 
   function changeCategory(value) {
+    if (busyRef.current) return;
     setCategory(value);
     setProduct("");
     setSize("");
@@ -179,40 +211,210 @@ const price = prices[size] || 0;
   }
 
   function changeProduct(value) {
+    if (busyRef.current) return;
     setProduct(value);
     setSize("");
     setSelectedAddons([]);
   }
 
-  function toggleAddon(addon) {
-    setSelectedAddons(previous =>
-      previous.some(item => item.name === addon.name)
-        ? previous.filter(item => item.name !== addon.name)
-        : [...previous, addon]
+/* ========================================
+   ADD-ON QUANTITY
+======================================== */
+
+function changeAddonQuantity(addon, change) {
+
+  if (busyRef.current || category === "Snacks" || !selectedProduct) return;
+
+  setSelectedAddons(previous => {
+
+    const existing = previous.find(
+      item => item.name === addon.name
     );
+
+    const quantity = Math.max(
+      0,
+      Math.min(100, (existing?.quantity || 0) + change)
+    );
+
+    if (quantity === 0) {
+
+      return previous.filter(
+        item => item.name !== addon.name
+      );
+
+    }
+
+    if (existing) {
+
+      return previous.map(item =>
+        item.name === addon.name
+          ? { ...item, quantity }
+          : item
+      );
+
+    }
+
+    return [
+      ...previous,
+      {
+        name: addon.name,
+        price: addon.price,
+        quantity
+      }
+    ];
+
+  });
+
+}
+
+
+/* ========================================
+   ADD-ON SIGNATURE
+======================================== */
+
+function addonSignature(items = []) {
+  return JSON.stringify(
+    items
+      .map(addon => [
+        addon.name,
+        addon.price,
+        addon.quantity ?? 1
+      ])
+      .sort((a, b) => a[0].localeCompare(b[0]))
+  );
+}
+
+
+/* ========================================
+   ADD PRODUCT TO ORDER
+======================================== */
+
+function addToOrder() {
+
+  if (
+    busyRef.current ||
+    !selectedProduct ||
+    !Object.hasOwn(prices, size) ||
+    !Number.isInteger(quantity) ||
+    quantity < 1 ||
+    quantity > 1000
+  ) {
+    return;
   }
 
-  function addToOrder() {
-    if (busyRef.current || !selectedProduct || !Object.hasOwn(prices, size)) return;
 
-    const item = {
-      id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      category,
-      product,
-      size,
-      price,
-      quantity,
-      addons: selectedAddons,
-      amount
-    };
+  /* PREPARE ADD-ONS */
 
-    setCart(previous => [...previous, item]);
+  const itemAddons = category === "Snacks"
+    ? []
+    : selectedAddons
+        .filter(addon => (addon.quantity ?? 1) > 0)
+        .map(addon => ({
+          name: addon.name,
+          price: addon.price,
+          quantity: addon.quantity ?? 1
+        }));
 
-    setProduct("");
-    setSize("");
-    setQuantity(1);
-    setSelectedAddons([]);
-  }
+
+  /* CALCULATE PRICE */
+
+  const unitPrice = prices[size];
+
+  const addonTotal = itemAddons.reduce(
+    (sum, addon) =>
+      sum + addon.price * addon.quantity,
+    0
+  );
+
+
+  /* CREATE ORDER ITEM */
+
+  const item = {
+
+    id: globalThis.crypto?.randomUUID?.() ??
+      `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+
+    category,
+    product,
+    size,
+
+    price: unitPrice,
+
+    quantity,
+
+    addons: itemAddons,
+
+    amount: (unitPrice + addonTotal) * quantity
+
+  };
+
+
+  /* ADD OR COMBINE IDENTICAL PRODUCTS */
+
+  setCart(previous => {
+
+    const existing = previous.find(order =>
+
+      order.category === item.category &&
+      order.product === item.product &&
+      order.size === item.size &&
+      order.price === item.price &&
+
+      order.quantity + item.quantity <= 1000 &&
+
+      addonSignature(order.addons) ===
+      addonSignature(item.addons)
+
+    );
+
+
+    /* DIFFERENT PRODUCT OR ADD-ONS */
+
+    if (!existing) {
+      return [...previous, item];
+    }
+
+
+    /* COMBINE IDENTICAL ORDERS */
+
+    return previous.map(order => {
+
+      if (order.id !== existing.id) {
+        return order;
+      }
+
+      const newQuantity =
+        order.quantity + item.quantity;
+
+      const extraTotal = order.addons.reduce(
+        (sum, addon) =>
+          sum + addon.price * (addon.quantity ?? 1),
+        0
+      );
+
+      return {
+        ...order,
+
+        quantity: newQuantity,
+
+        amount:
+          (order.price + extraTotal) * newQuantity
+      };
+
+    });
+
+  });
+
+
+  /* RESET PRODUCT SELECTION ONLY */
+
+  setProduct("");
+  setSize("");
+  setQuantity(1);
+  setSelectedAddons([]);
+
+}
+
 
   function removeItem(id) {
     if (busyRef.current) return;
@@ -356,6 +558,7 @@ const price = prices[size] || 0;
             category === item ? "active" : ""
           }`
         }
+        disabled={busy}
         onClick={() => changeCategory(item)}
       >
         <Icon size={24} strokeWidth={1.8} />
@@ -389,6 +592,7 @@ const price = prices[size] || 0;
                         size === item ? "active" : ""
                       }`
                     }
+                    disabled={busy}
                     onClick={() => setSize(item)}
                   >
                     <span>{sizeLabels[item] || item}</span>
@@ -432,53 +636,72 @@ const price = prices[size] || 0;
             </div>
 
 {category !== "Snacks" && (
-  <>
-    <div className="addon-heading">
-      <label>Add-ons</label>
-      <span className="optional-label">Optional</span>
-    </div>
-
-    <div className="addons">
+  <div className="addon-section">
+    <div className="addon-heading"><label>Add-ons</label><span className="optional-label">Optional · per item</span></div>
+    <div className="addon-list">
       {addons.map(addon => {
-        const selected = selectedAddons.some(
-          item => item.name === addon.name
-        );
-
+        const count = selectedAddons.find(item => item.name === addon.name)?.quantity ?? 0;
         return (
-          <button
-            type="button"
-            key={addon.name}
-            className={selected ? "active" : ""}
-            aria-pressed={selected}
-            onClick={() => toggleAddon(addon)}
-          >
-            {addon.name}
-            <span>+₱{addon.price}</span>
-          </button>
+          <div key={addon.name} className={`addon-row ${count ? "active" : ""}`}>
+            <div className="addon-info"><strong>{addon.name}</strong><span>+₱{addon.price} each</span></div>
+            <div className="addon-controls">
+              <button type="button" aria-label={`Remove ${addon.name}`} disabled={busy || !count} onClick={() => changeAddonQuantity(addon, -1)}>−</button>
+              <span>{count}</span>
+              <button type="button" aria-label={`Add ${addon.name}`} disabled={busy || !selectedProduct || count >= 100} onClick={() => changeAddonQuantity(addon, 1)}>+</button>
+            </div>
+            {count > 0 && <strong className="addon-amount">+₱{addon.price * count}</strong>}
+          </div>
         );
       })}
     </div>
-
-    {selectedAddons.length > 0 && (
-      <button
-        type="button"
-        className="clear-addons"
-        onClick={() => setSelectedAddons([])}
-      >
-        Remove all add-ons
-      </button>
-    )}
-  </>
+    {selectedAddons.length > 0 && <button type="button" className="clear-addons" disabled={busy} onClick={() => setSelectedAddons([])}>Remove all add-ons</button>}
+  </div>
 )}
 
-            <div className="amount">
-              <span>Item amount</span>
-              <strong>₱{size ? amount : 0}</strong>
-            </div>
+<div className="price-breakdown">
 
+  <div className="price-row">
+    <span>Base price</span>
+    <strong>₱{price}</strong>
+  </div>
+
+  {selectedAddons.length > 0 && (
+    <div className="price-addons">
+
+      {selectedAddons.map(addon => (
+        <div className="price-row" key={addon.name}>
+          <span>
+            {addon.quantity ?? 1} × {addon.name}
+          </span>
+
+          <strong>
+            +₱{addon.price * (addon.quantity ?? 1)}
+          </strong>
+        </div>
+      ))}
+
+    </div>
+  )}
+
+  <div className="price-row">
+    <span>Price per item</span>
+    <strong>₱{size ? unitTotal : 0}</strong>
+  </div>
+
+  <div className="price-row">
+    <span>Quantity</span>
+    <strong>×{quantity}</strong>
+  </div>
+
+  <div className="amount">
+    <span>Item amount</span>
+    <strong>₱{amount.toLocaleString("en-PH")}</strong>
+  </div>
+
+</div>
 <button
   className="primary-button"
-  disabled={!product || !size || saving}
+  disabled={!selectedProduct || !Object.hasOwn(prices, size) || busy}
   onClick={addToOrder}
 >
   + Add to order
@@ -492,7 +715,7 @@ const price = prices[size] || 0;
 
             <div className="panel-heading">
               <h2>Order details</h2>
-              <p>Review the customer's order.</p>
+              <p>{totalItems} items · Review the customer's order.</p>
             </div>
 
             <input
@@ -528,10 +751,15 @@ const price = prices[size] || 0;
                     </p>
 
                     <p>
-                      {item.addons.map(
-                        addon => addon.name
+                      {(item.addons ?? []).map(
+                        addon => `${addon.quantity ?? 1} × ${addon.name}`
                       ).join(", ")}
                     </p>
+                    <div className="cart-quantity">
+                      <button type="button" disabled={busy || item.quantity <= 1} onClick={() => changeItemQuantity(item.id, -1)}>−</button>
+                      <span>{item.quantity}</span>
+                      <button type="button" disabled={busy || item.quantity >= 1000} onClick={() => changeItemQuantity(item.id, 1)}>+</button>
+                    </div>
                   </div>
 
                   <div className="item-right">
@@ -625,10 +853,10 @@ const price = prices[size] || 0;
                             {" · ₱"}{item.amount}
                           </small>
 
-                          {item.addons.length > 0 && (
+                          {(item.addons ?? []).length > 0 && (
                             <small>
-                              {item.addons.map(
-                                addon => addon.name
+                              {(item.addons ?? []).map(
+                                addon => `${addon.quantity ?? 1} × ${addon.name}`
                               ).join(", ")}
                             </small>
                           )}

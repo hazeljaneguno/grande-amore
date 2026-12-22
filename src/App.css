@@ -1321,3 +1321,75 @@ button {
 .clear-addons:hover {
     text-decoration: underline;
 }
+/* ========================================
+   PRICE BREAKDOWN
+======================================== */
+
+.price-breakdown {
+    padding: 16px;
+    margin-bottom: 16px;
+
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.price-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+
+    padding: 7px 0;
+    font-size: 13px;
+}
+
+.price-row span {
+    color: var(--muted);
+}
+
+.price-row strong {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.price-addons {
+    padding: 8px 0;
+    margin: 6px 0;
+
+    border-top: 1px dashed var(--border);
+    border-bottom: 1px dashed var(--border);
+}
+
+.price-addons strong {
+    color: var(--primary);
+}
+
+.price-breakdown .amount {
+    margin: 12px 0 0;
+    padding: 16px 0 0;
+
+    border-top: 1px solid var(--border);
+}
+
+.price-breakdown .amount strong {
+    font-size: 26px;
+    color: var(--primary);
+}
+
+/* CELLPHONE */
+
+@media (max-width: 767px) {
+
+    .price-breakdown {
+        padding: 12px;
+    }
+
+    .price-row {
+        font-size: 12px;
+    }
+
+    .price-breakdown .amount strong {
+        font-size: 23px;
+    }
+}
