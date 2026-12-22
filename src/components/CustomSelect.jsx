@@ -1,18 +1,49 @@
 
-import { useState, useEffect, useRef } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useId
+} from "react";
 
 import {
   ChevronDown,
   Check,
   Search,
-  CupSoda
+  CupSoda,
+  Coffee,
+  Milk,
+  Citrus,
+  GlassWater,
+  Sandwich,
+  X
 } from "lucide-react";
 
 import "./CustomSelect.css";
 
+
+/* ========================================
+   CATEGORY ICONS
+======================================== */
+
+const categoryIcons = {
+  "Milk Tea": CupSoda,
+  "Iced Coffee": Coffee,
+  "Milkshake": Milk,
+  "Puff Series": CupSoda,
+  "Fruit Shake": Citrus,
+  "Fruit Soda": GlassWater,
+  "Snacks": Sandwich
+};
+
+
+/* ========================================
+   CUSTOM SELECT COMPONENT
+======================================== */
+
 export default function CustomSelect({
   options = [],
-  value,
+  value = "",
   onChange,
   placeholder = "Select product",
   category = "Products"
@@ -23,18 +54,41 @@ export default function CustomSelect({
 
   const dropdownRef = useRef(null);
   const searchRef = useRef(null);
+  const triggerRef = useRef(null);
 
-  const filteredOptions = options.filter(option =>
-    option.toLowerCase().includes(
-      search.toLowerCase()
+  const dropdownId = useId();
+
+  const Icon = categoryIcons[category] || CupSoda;
+
+
+  /* ========================================
+     NORMALIZE PRODUCTS
+  ======================================== */
+
+  const normalizedOptions = options
+    .map(option =>
+      typeof option === "string"
+        ? option
+        : option?.name
     )
+    .filter(name => typeof name === "string");
+
+  const filteredOptions = normalizedOptions.filter(
+    option =>
+      option.toLowerCase().includes(
+        search.trim().toLowerCase()
+      )
   );
 
-  /* CLOSE WHEN CLICKING OUTSIDE */
+
+  /* ========================================
+     CLOSE WHEN CLICKING OUTSIDE
+  ======================================== */
 
   useEffect(() => {
 
     function handleOutside(event) {
+
       if (
         dropdownRef.current &&
         !dropdownRef.current.contains(event.target)
@@ -42,6 +96,7 @@ export default function CustomSelect({
         setOpen(false);
         setSearch("");
       }
+
     }
 
     document.addEventListener(
@@ -50,53 +105,114 @@ export default function CustomSelect({
     );
 
     return () => {
+
       document.removeEventListener(
         "pointerdown",
         handleOutside
       );
+
     };
 
   }, []);
 
-  /* FOCUS SEARCH */
+
+  /* ========================================
+     FOCUS SEARCH ON DESKTOP ONLY
+  ======================================== */
 
   useEffect(() => {
-    if (open) {
+
+    if (
+      open &&
+      window.matchMedia(
+        "(hover: hover) and (pointer: fine)"
+      ).matches
+    ) {
       searchRef.current?.focus();
     }
+
   }, [open]);
 
-  /* SELECT OPTION */
 
-  function selectOption(option) {
-    onChange(option);
+  /* ========================================
+     DROPDOWN FUNCTIONS
+  ======================================== */
+
+  function closeDropdown(restoreFocus = false) {
+
     setOpen(false);
     setSearch("");
+
+    if (restoreFocus) {
+      triggerRef.current?.focus();
+    }
+
   }
 
+  function toggleDropdown() {
+
+    if (open) {
+      closeDropdown();
+    } else {
+      setSearch("");
+      setOpen(true);
+    }
+
+  }
+
+  function selectOption(option) {
+
+    onChange(option);
+    closeDropdown(true);
+
+  }
+
+
+  /* ========================================
+     KEYBOARD SUPPORT
+  ======================================== */
+
+  function handleKeyDown(event) {
+
+    if (event.key === "Escape" && open) {
+
+      event.preventDefault();
+      closeDropdown(true);
+
+    }
+
+  }
+
+
+  /* ========================================
+     USER INTERFACE
+  ======================================== */
+
   return (
+
     <div
       className="custom-select"
       ref={dropdownRef}
-      onKeyDown={event => {
-        if (event.key === "Escape") {
-          setOpen(false);
-          setSearch("");
-        }
-      }}
+      onKeyDown={handleKeyDown}
     >
 
-      {/* SELECT BUTTON */}
+      {/* SELECT TRIGGER */}
 
       <button
+        ref={triggerRef}
         type="button"
-        className={`select-trigger ${open ? "open" : ""}`}
+        className={`select-trigger ${
+          open ? "open" : ""
+        }`}
         aria-expanded={open}
-        onClick={() => setOpen(previous => !previous)}
+        aria-controls={open ? dropdownId : undefined}
+        aria-label={`Product: ${value || placeholder}`}
+        onClick={toggleDropdown}
       >
 
-        <CupSoda
-          size={19}
+        <Icon
+          size={20}
+          strokeWidth={1.8}
           className="select-icon"
         />
 
@@ -106,15 +222,24 @@ export default function CustomSelect({
 
         <ChevronDown
           size={18}
-          className={`select-arrow ${open ? "rotate" : ""}`}
+          className={`select-arrow ${
+            open ? "rotate" : ""
+          }`}
         />
 
       </button>
 
-      {/* DROPDOWN */}
+
+      {/* DROPDOWN MENU */}
 
       {open && (
-        <div className="select-dropdown">
+
+        <div
+          className="select-dropdown"
+          id={dropdownId}
+        >
+
+          {/* SEARCH */}
 
           <div className="select-search">
 
@@ -122,19 +247,49 @@ export default function CustomSelect({
 
             <input
               ref={searchRef}
-              type="text"
+              type="search"
+              aria-label="Search products"
               placeholder="Search product..."
               value={search}
+              autoComplete="off"
               onChange={event =>
                 setSearch(event.target.value)
               }
             />
 
+            {search && (
+
+              <button
+                type="button"
+                className="select-clear"
+                aria-label="Clear search"
+                onClick={() => {
+                  setSearch("");
+                  searchRef.current?.focus();
+                }}
+              >
+                <X size={16} />
+              </button>
+
+            )}
+
           </div>
 
+
+          {/* CATEGORY */}
+
           <div className="select-category">
-            {category}
+
+            <span>{category}</span>
+
+            <span>
+              {filteredOptions.length} products
+            </span>
+
           </div>
+
+
+          {/* PRODUCT OPTIONS */}
 
           <div className="select-options">
 
@@ -160,17 +315,31 @@ export default function CustomSelect({
 
             ))}
 
+
+            {/* EMPTY RESULT */}
+
             {filteredOptions.length === 0 && (
+
               <div className="select-empty">
-                No products found.
+
+                <Search size={25} />
+
+                <strong>No products found</strong>
+
+                <p>Try searching another product.</p>
+
               </div>
+
             )}
 
           </div>
 
         </div>
+
       )}
 
     </div>
+
   );
+
 }

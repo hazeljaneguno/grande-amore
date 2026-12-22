@@ -1,39 +1,170 @@
+/* ========================================
+   SIZE OPTIONS
+======================================== */
 
 .size-options {
     display: flex;
+    align-items: stretch;
     gap: 10px;
-    margin: 12px 0;
+
+    width: 100%;
+    margin-bottom: 24px;
 }
 
-.size-button {
+
+/* ========================================
+   SIZE BUTTON
+======================================== */
+
+.size-options .size-button {
     flex: 1;
+    min-width: 0;
+    min-height: 100px;
+
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 6px;
 
-    padding: 15px;
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
+    padding: 16px 8px;
 
-    background: #ffffff;
-    color: #333333;
+    background: var(--background, #f7f6f3);
+    color: var(--text, #292524);
+
+    border: 1px solid var(--border, #eae5e0);
+    border-radius: 12px;
 
     cursor: pointer;
     transition: 0.2s ease;
 }
 
-.size-button strong {
+.size-letter {
     font-size: 18px;
+    font-weight: 600;
 }
 
-.size-button:hover {
-    border-color: #922b3e;
-    background: #fff1f3;
+.size-label {
+    font-size: 12px;
+    color: var(--muted, #8b8580);
 }
 
-.size-button.active {
-    background: #922b3e;
-    border-color: #922b3e;
+.size-price {
+    font-size: 23px;
+    font-weight: 700;
+    color: var(--primary, #922b3e);
+}
+
+
+/* ========================================
+   HOVER AND SELECTED
+======================================== */
+
+.size-options .size-button:hover:not(:disabled) {
+    background: var(--primary-light, #fcecef);
+    border-color: var(--primary, #922b3e);
+}
+
+.size-options .size-button.active,
+.size-options .size-button.active:hover {
+    background: var(--primary, #922b3e);
+    border-color: var(--primary, #922b3e);
     color: white;
+}
+
+.size-button.active .size-label {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.size-button.active .size-price {
+    color: white;
+}
+
+.size-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+/* ========================================
+   EMPTY STATE
+======================================== */
+
+.size-empty {
+    padding: 18px 12px;
+    margin-bottom: 24px;
+
+    background: var(--background, #f7f6f3);
+    color: var(--muted, #8b8580);
+
+    border: 1px dashed var(--border, #eae5e0);
+    border-radius: 10px;
+
+    font-size: 13px;
+    text-align: center;
+}
+
+
+/* ========================================
+   TABLET
+======================================== */
+
+@media (min-width: 768px) and (max-width: 1023px) {
+
+    .size-options .size-button {
+        min-height: 110px;
+    }
+}
+
+
+/* ========================================
+   CELLPHONE
+======================================== */
+
+@media (max-width: 767px) {
+
+    .size-options {
+        gap: 8px;
+        margin-bottom: 20px;
+    }
+
+    .size-options .size-button {
+        min-height: 90px;
+        padding: 12px 5px;
+    }
+
+    .size-letter {
+        font-size: 16px;
+    }
+
+    .size-label {
+        font-size: 11px;
+    }
+
+    .size-price {
+        font-size: 20px;
+    }
+}
+
+
+/* ========================================
+   SMALL CELLPHONE
+======================================== */
+
+@media (max-width: 380px) {
+
+    .size-options {
+        gap: 6px;
+    }
+
+    .size-price {
+        font-size: 18px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .size-options .size-button {
+        transition: none;
+    }
 }

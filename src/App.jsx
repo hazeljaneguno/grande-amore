@@ -1,4 +1,43 @@
-import { useState } from "react";
+/* ========================================
+   REACT
+======================================== */
+
+import { useState, useEffect, useCallback, useRef } from "react";
+
+
+/* ========================================
+   BACKEND API
+======================================== */
+
+import {
+  getOrders,
+  createOrder,
+  deleteOrder as deleteOrderApi
+} from "./api.js";
+
+
+/* ========================================
+   MENU DATA
+======================================== */
+
+import {
+  menu,
+  addons,
+  sizeLabels
+} from "./data/menu.js";
+
+
+/* ========================================
+   COMPONENTS
+======================================== */
+
+import CustomSelect from "./components/CustomSelect.jsx";
+
+
+/* ========================================
+   LUCIDE ICONS
+======================================== */
+
 import {
   CupSoda,
   Coffee,
@@ -7,9 +46,29 @@ import {
   GlassWater,
   Sandwich
 } from "lucide-react";
-import { menu, addons } from "./data/menu";
+
+
+/* ========================================
+   STYLES
+======================================== */
+
 import "./App.css";
-import CustomSelect from "./components/CustomSelect";
+
+
+/* ========================================
+   CATEGORY ICONS
+======================================== */
+
+const categoryIcons = {
+  "Milk Tea": CupSoda,
+  "Iced Coffee": Coffee,
+  "Milkshake": Milk,
+  "Puff Series": CupSoda,
+  "Fruit Shake": Citrus,
+  "Fruit Soda": GlassWater,
+  "Snacks": Sandwich
+};
+
 function App() {
   const [category, setCategory] = useState("Milk Tea");
   const [product, setProduct] = useState("");
@@ -19,15 +78,44 @@ function App() {
   const [cart, setCart] = useState([]);
   const [customer, setCustomer] = useState("");
 
-  const [orders, setOrders] = useState(() => {
+const [orders, setOrders] = useState([]);
+
+const [loading, setLoading] = useState(true);
+
+const [saving, setSaving] = useState(false);
+
+const [error, setError] = useState("");
+
+const [connected, setConnected] = useState(false);
+  const busyRef = useRef(false);
+  const requestVersion = useRef(0);
+  const [deleting, setDeleting] = useState(false);
+  const busy = saving || deleting;
+
+  const loadOrders = useCallback(async () => {
+    if (busyRef.current) return;
+    const version = ++requestVersion.current;
+    setLoading(true);
+    setError("");
     try {
-      return JSON.parse(
-        localStorage.getItem("grande-amore-orders") || "[]"
-      );
-    } catch {
-      return [];
+      const data = await getOrders();
+      if (!Array.isArray(data)) throw new Error("Invalid order response");
+      if (version !== requestVersion.current) return;
+      setOrders(data);
+      setConnected(true);
+    } catch (err) {
+      if (version !== requestVersion.current) return;
+      setError(err.message);
+      setConnected(false);
+    } finally {
+      if (version === requestVersion.current) setLoading(false);
     }
-  });
+  }, []);
+
+  useEffect(() => {
+    loadOrders();
+    return () => { requestVersion.current++; };
+  }, [loadOrders]);
 
 /* ========================================
    MENU SELECTION
@@ -41,11 +129,9 @@ const selectedCategory = menu.find(
   item => item.category === category
 );
 
-const products = selectedCategory?.products.map(
-  item => item.name
-) || [];
+const products = selectedCategory?.products || [];
 
-const selectedProduct = selectedCategory?.products.find(
+const selectedProduct = products.find(
   item => item.name === product
 );
 
@@ -107,10 +193,10 @@ const price = prices[size] || 0;
   }
 
   function addToOrder() {
-    if (!product || !size) return;
+    if (busyRef.current || !selectedProduct || !Object.hasOwn(prices, size)) return;
 
     const item = {
-      id: crypto.randomUUID(),
+      id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       category,
       product,
       size,
@@ -129,63 +215,51 @@ const price = prices[size] || 0;
   }
 
   function removeItem(id) {
+    if (busyRef.current) return;
     setCart(previous =>
       previous.filter(item => item.id !== id)
     );
   }
 
-  function saveOrder() {
-    if (!cart.length) return;
-
-    const order = {
-      id: crypto.randomUUID(),
-      number: Math.max(
-        0,
-        ...orders.map(item => item.number || 0)
-      ) + 1,
-      customer: customer.trim() || "Walk-in",
-      items: cart,
-      total,
-      createdAt: new Date().toISOString()
-    };
-
-    const updatedOrders = [order, ...orders];
-
-    localStorage.setItem(
-      "grande-amore-orders",
-      JSON.stringify(updatedOrders)
-    );
-
-    setOrders(updatedOrders);
-    setCart([]);
-    setCustomer("");
-  }
-
-  function deleteOrder(id) {
-    if (!window.confirm("Delete this order record?")) {
-      return;
+  async function saveOrder() {
+    if (!cart.length || busyRef.current || loading) return;
+    busyRef.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      const order = await createOrder({
+        customer: customer.trim() || "Walk-in",
+        items: cart
+      });
+      setOrders(previous => [order, ...previous]);
+      setCart([]);
+      setCustomer("");
+      setConnected(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      busyRef.current = false;
+      setSaving(false);
     }
-
-    const updatedOrders = orders.filter(
-      order => order.id !== id
-    );
-
-    localStorage.setItem(
-      "grande-amore-orders",
-      JSON.stringify(updatedOrders)
-    );
-
-    setOrders(updatedOrders);
   }
-const categoryIcons = {
-  "Milk Tea": CupSoda,
-  "Iced Coffee": Coffee,
-  "Milkshake": Milk,
-  "Puff Series": CupSoda,
-  "Fruit Shake": Citrus,
-  "Fruit Soda": GlassWater,
-  "Snacks": Sandwich
-};
+
+  async function deleteOrder(id) {
+    if (busyRef.current || loading || !window.confirm("Delete this order?")) return;
+    busyRef.current = true;
+    setDeleting(true);
+    setError("");
+    try {
+      await deleteOrderApi(id);
+      setOrders(previous => previous.filter(order => order._id !== id));
+      setConnected(true);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      busyRef.current = false;
+      setDeleting(false);
+    }
+  }
+
   return (
     <div className="app">
 
@@ -208,9 +282,26 @@ const categoryIcons = {
             year: "numeric"
           })}
         </span>
+        <div
+    className={`connection-status ${
+        connected ? "online" : "offline"
+    }`}
+>
+    <span className="connection-dot"></span>
+
+    {loading
+        ? "Connecting..."
+        : connected
+            ? "Database connected"
+            : "Database disconnected"}
+</div>
       </header>
 
       <main className="container">
+        {error && <div className="error-message" role="alert">
+          <span>{error}</span>
+          <button type="button" disabled={busy || loading} onClick={loadOrders}>Retry loading records</button>
+        </div>}
 
         {/* DASHBOARD */}
 
@@ -300,7 +391,7 @@ const categoryIcons = {
                     }
                     onClick={() => setSize(item)}
                   >
-                    <span>{item}</span>
+                    <span>{sizeLabels[item] || item}</span>
                     <strong>₱{value}</strong>
                   </button>
                 )
@@ -332,7 +423,7 @@ const categoryIcons = {
 
               <button
                 onClick={() =>
-                  setQuantity(value => value + 1)
+                  setQuantity(value => Math.min(1000, value + 1))
                 }
               >
                 +
@@ -372,7 +463,7 @@ const categoryIcons = {
 
             <button
               className="primary-button"
-              disabled={!product || !size}
+              disabled={!product || !size || busy}
               onClick={addToOrder}
             >
               + Add to order
@@ -392,6 +483,8 @@ const categoryIcons = {
             <input
               type="text"
               placeholder="Customer name (optional)"
+              disabled={busy}
+              maxLength={100}
               value={customer}
               onChange={event =>
                 setCustomer(event.target.value)
@@ -431,6 +524,7 @@ const categoryIcons = {
 
                     <button
                       className="delete-button"
+                      disabled={busy}
                       onClick={() => removeItem(item.id)}
                     >
                       Remove
@@ -449,10 +543,10 @@ const categoryIcons = {
 
             <button
               className="primary-button"
-              disabled={!cart.length}
+              disabled={!cart.length || busy || loading}
               onClick={saveOrder}
             >
-              Save order
+              {saving ? "Saving order..." : "Save order"}
             </button>
 
           </div>
@@ -466,6 +560,7 @@ const categoryIcons = {
           <div className="panel-heading">
             <h2>Order records</h2>
             <p>All recorded customer orders.</p>
+            <button type="button" className="delete-button" disabled={busy || loading} onClick={loadOrders}>Refresh records</button>
           </div>
 
           <div className="table-container">
@@ -487,25 +582,25 @@ const categoryIcons = {
                 {orders.length === 0 && (
                   <tr>
                     <td colSpan="6" className="empty">
-                      No saved orders.
+                      {loading ? "Loading orders..." : !connected ? "Unable to load orders." : "No saved orders."}
                     </td>
                   </tr>
                 )}
 
                 {orders.map(order => (
-                  <tr key={order.id}>
+                  <tr key={order._id}>
 
                     <td>
-                      #{String(order.number).padStart(4, "0")}
-                    </td>
+    #{order._id.slice(-8).toUpperCase()}
+</td>
 
                     <td>{order.customer}</td>
 
                     <td>
-                      {order.items.map(item => (
+                      {order.items.map((item, index) => (
                         <div
                           className="record-product"
-                          key={item.id}
+                          key={item._id || item.id || index}
                         >
                           {item.quantity} × {item.product}
                           {" "}({item.size})
@@ -537,7 +632,8 @@ const categoryIcons = {
                     <td>
                       <button
                         className="delete-button"
-                        onClick={() => deleteOrder(order.id)}
+                        disabled={busy || loading}
+                        onClick={() => deleteOrder(order._id)}
                       >
                         Delete
                       </button>

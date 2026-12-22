@@ -1,43 +1,63 @@
+import {
+  getOrders as fetchOrders,
+  createOrder,
+  updateOrder as updateOrderApi,
+  deleteOrder as deleteOrderApi
+} from "../api.js";
 
-const STORAGE_KEY = "grande-amore-orders";
 
-export function getOrders() {
-  return JSON.parse(
-    localStorage.getItem(STORAGE_KEY) || "[]"
-  );
+/* ========================================
+   GET ORDERS FROM MONGODB
+======================================== */
+
+export async function getOrders() {
+  return await fetchOrders();
 }
 
-export function saveOrder(items, customer = "Walk-in") {
-  const orders = getOrders();
 
-  const order = {
-    id: crypto.randomUUID(),
-    customer,
-    items,
-    total: items.reduce(
-      (sum, item) => sum + item.amount,
-      0
-    ),
-    createdAt: new Date().toISOString()
-  };
+/* ========================================
+   SAVE ORDER TO MONGODB
+======================================== */
 
-  orders.push(order);
+export async function saveOrder(
+  items,
+  customer = "Walk-in"
+) {
 
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(orders)
-  );
+  if (!Array.isArray(items) || !items.length) {
+    throw new Error("Order must contain items");
+  }
 
-  return order;
+  return await createOrder({
+    customer: customer.trim() || "Walk-in",
+    items
+  });
+
 }
 
-export function deleteOrder(id) {
-  const orders = getOrders().filter(
-    order => order.id !== id
-  );
 
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify(orders)
-  );
+/* ========================================
+   UPDATE ORDER
+======================================== */
+
+export async function updateOrder(
+  id,
+  items,
+  customer = "Walk-in"
+) {
+
+  return await updateOrderApi(id, {
+    customer: customer.trim() || "Walk-in",
+    items
+  });
+
+}
+
+
+/* ========================================
+   DELETE ORDER
+======================================== */
+
+export async function deleteOrder(id) {
+  return await deleteOrderApi(id);
 }

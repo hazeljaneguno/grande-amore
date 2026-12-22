@@ -1256,3 +1256,39 @@ button {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+.connection-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    padding: 8px 12px;
+    border-radius: 30px;
+
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.connection-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+.connection-status.online {
+    color: #15803d;
+    background: #f0fdf4;
+}
+
+.connection-status.offline {
+    color: #dc2626;
+    background: #fef2f2;
+}
+
+@media (max-width: 767px) {
+    .connection-status {
+        font-size: 10px;
+        padding: 6px 8px;
+    }
+}

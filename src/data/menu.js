@@ -24,7 +24,6 @@ export const menu = [
     }))
   },
 
-
   /* ICED COFFEE */
 
   {
@@ -40,7 +39,6 @@ export const menu = [
       prices: { M: 45, L: 55 }
     }))
   },
-
 
   /* MILKSHAKE */
 
@@ -59,7 +57,6 @@ export const menu = [
     }))
   },
 
-
   /* PUFF SERIES */
 
   {
@@ -76,7 +73,6 @@ export const menu = [
     }))
   },
 
-
   /* FRUIT SHAKE */
 
   {
@@ -90,7 +86,6 @@ export const menu = [
       prices: { S: 45, M: 55, L: 65 }
     }))
   },
-
 
   /* FRUIT SODA */
 
@@ -107,7 +102,6 @@ export const menu = [
       prices: { M: 39, L: 49 }
     }))
   },
-
 
   /* SNACKS */
 
@@ -141,22 +135,10 @@ export const menu = [
 ======================================== */
 
 export const addons = [
-  {
-    name: "Crystal",
-    price: 10
-  },
-  {
-    name: "Pearl",
-    price: 10
-  },
-  {
-    name: "Crushed Graham/Oreo",
-    price: 10
-  },
-  {
-    name: "Cream Puff",
-    price: 10
-  }
+  { name: "Crystal", price: 10 },
+  { name: "Pearl", price: 10 },
+  { name: "Crushed Graham/Oreo", price: 10 },
+  { name: "Cream Puff", price: 10 }
 ];
 
 
